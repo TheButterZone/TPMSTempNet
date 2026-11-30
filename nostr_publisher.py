@@ -433,7 +433,7 @@ class Nostr(StdService):
         self.broadcast_interval = int(site_dict.get('broadcast_interval', 300))
         self.last_broadcast_time = 0
 
-        # Target Relays configuration with safe fallback for blank entries (excluding blacklisted relay.nostr.info)
+        # Target Relays configuration with safe fallback for blank entries (excluding all relays not connecting or storing these events as of 11-30-2026)
         config_relays = site_dict.get('relays', '').strip()
         if config_relays:
             self.relays = [r.strip() for r in config_relays.split(',') if r.strip()]
@@ -442,12 +442,11 @@ class Nostr(StdService):
                 "wss://relay.relaying.earth",
                 "wss://nos.lol",
                 "wss://relay.primal.net",
-                "wss://relay.snort.social",
                 "wss://bitcoiner.social",
-                "wss://relay.wellorder.net",
-                "wss://relay.nostrfy.org",
                 "wss://relay.ditto.pub",
-                "wss://relay.dreamith.to"
+                "wss://relay.dreamith.to",
+                "wss://nostr.bitcoiner.social",
+                "wss://relay.cyberguy.fyi"
             ]
 
         # Derive station identity from core WeeWX config
