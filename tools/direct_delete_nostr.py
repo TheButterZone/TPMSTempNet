@@ -169,11 +169,10 @@ if __name__ == "__main__":
         "wss://relay.relaying.earth",
         "wss://nos.lol",
         "wss://relay.primal.net",
-        "wss://relay.snort.social",
         "wss://bitcoiner.social",
-        "wss://relay.wellorder.net",
-        "wss://relay.nostrfy.org",
         "wss://relay.ditto.pub",
-        "wss://relay.dreamith.to"
+        "wss://relay.dreamith.to",
+        "wss://nostr.bitcoiner.social",
+        "wss://relay.cyberguy.fyi"
     ]
     send_deletion(sk_hex, event_ids, relays)

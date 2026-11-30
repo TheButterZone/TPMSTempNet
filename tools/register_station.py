@@ -143,12 +143,11 @@ def main():
         "wss://relay.relaying.earth",
         "wss://nos.lol",
         "wss://relay.primal.net",
-        "wss://relay.snort.social",
         "wss://bitcoiner.social",
-        "wss://relay.wellorder.net",
         "wss://relay.ditto.pub",
         "wss://relay.dreamith.to",
-        "wss://relay.damus.io"
+        "wss://nostr.bitcoiner.social",
+        "wss://relay.cyberguy.fyi"
     ]
 
     print(f"\n[BROADCASTING] Registering npub: {pk.public_key.bech32()}...")
