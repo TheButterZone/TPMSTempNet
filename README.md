@@ -111,7 +111,7 @@ Because TPMSTempNet strictly anonymizes all vehicle data, specific TPMS models a
 To watch local tire traffic in real-time, simply run `weewxd` directly in your foreground terminal. The driver intercepts and force-prints the raw hardware data to your active window alongside the standard loop packets:
 
 ```text
-[TPMS INTERCEPT] Model: Ford | ID: bhZw4ts6 | Temp: 25.0°C
+[TPMS INTERCEPT] Model: Ford | ID: bhZw4ts6 | Temp: 25.0°C | Dwell: 600s remaining
 ```
 
 > **Privacy Note:** This terminal output is volatile. It physically bypasses WeeWX's internal loggers and vanishes as soon as you close the session. Once WeeWX is deployed as a background daemon, this data becomes entirely invisible.
@@ -177,7 +177,7 @@ If you notice a specific vehicle causing anomalies during your terminal intercep
 
 1. Locate the `DEFAULT_CMD` definition near the top of `sdr.py` below the imports (or add a custom `cmd` override line inside your `[SDR]` block in `weewx.conf`).
 2. Find the protocol flag associated with that vehicle (refer to the [rtl_433 supported devices list](https://github.com/merbanan/rtl_433#running) for the numeric legend).
-3. Temporarily negate (e.g.,`-R -999`) or remove its `-R 999` entry from the `cmd` string. *Tip: It should be easier to prefix the ID with a minus sign, rather than removing that specific `-R` entry and trying to piece it back together later.*
+3. Temporarily negate (e.g., `-R -999`) or remove its `-R 999` entry from the `cmd` string. *Tip: It should be easier to prefix the ID with a minus sign, rather than removing that specific `-R` entry and trying to piece it back together later.*
 
 > **Warning on Protocol Exclusions:** Protocol IDs in `rtl_433` (e.g., `-R 60`) apply globally to an entire manufacturer protocol family, not just your specific vehicle make or model. If you drop a protocol flag, you will stop receiving telemetry from *any* vehicle in range using that protocol. Only use this method if you are certain no other neighboring vehicles rely on that same protocol ID.
 
@@ -194,10 +194,11 @@ If you notice a specific vehicle causing anomalies during your terminal intercep
 
 To infer stable outdoor ambient temperatures from parked vehicle TPMS sensors while avoiding engine heat, direct sunlight, and erratic microclimate variations (such as insulated garages or indoor storage), the driver implements a multi-layer filtering and aggregation state machine:
 
-1. **Ingestion, Burst Debouncing, & Rate-of-Change Validation:** Every incoming sensor reading first evaluates a 60-second change-gated burst throttle to instantly drop redundant duplicate frames from the same sensor ID while allowing real temperature steps to pass through without delay. It then checks the elapsed time since the sensor's last accepted transmission against a strict `max_rate` limit. It includes an **integer quantization bypass** that safely forgives standard 1°C steps, alongside a **hopping gap tolerance floor (Δ ≥ 3.0°C)** that prevents intermittent SDR frequency-hopping gaps from triggering false quarantines on normal cooling steps, while aggressively isolating actual driving or warm-up spikes.
-2. **The Filter Pool:** Before a sensor's temperature is considered for the ambient baseline, it must pass four strict criteria:
+1. **Timestamp Guardrails, Burst Debouncing, & Rate-of-Change Validation:** Missing, future (`> 300s` ahead of wall clock), or stale (`> 86400s` behind) timestamps are clamped to `time.time()` to prevent dwell fast-forwarding or bad archive timestamps. Every incoming sensor reading evaluates a 60-second rapid-burst check without short-circuiting ahead of pool maturity checks. It then checks the elapsed time since the sensor's last accepted transmission against a strict `max_rate` limit with a **hopping gap tolerance floor (`Δ ≥ 3.0°C`)** that prevents intermittent SDR frequency-hopping gaps from triggering false quarantines on normal cooling steps, while aggressively quarantining driving or warm-up spikes. Quarantined sensors can also recover early after two consecutive downward steps of at most `1.0°C` within `max_rate`.
+2. **The Filter Pool:** Before a sensor's temperature is considered for the ambient baseline, it must pass five strict criteria:
    * **Max Age:** Sensors that haven't transmitted within `max_age` seconds are purged from memory entirely.
-   * **Quarantine Status:** Quarantined sensors are ignored.
+   * **Minimum Detections:** A sensor must have at least two detections (`hits >= 2`) before entering the candidate pool.
+   * **Quarantine Status:** Quarantined sensors are ignored unless released early by sustained normal cooling.
    * **Dwell Time:** New sensors must survive in the system longer than `dwell_sec` before their data is trusted, preventing fresh, uncalibrated tires from skewing the baseline.
    * **Physical Bounds:** The temperature must fall strictly between `min_temp` and `max_temp` (default 0°C to 46°C).
 3. **Median-Centered Cluster Consensus & Small-Pool Divergence Check:** Once the pool of valid readings is compiled, the driver checks for small-pool states: if exactly two sensors are active and they diverge by more than 4.0°C, the higher reading is treated as a slow-cooling tire outlier and dropped in favor of the true ambient baseline. Otherwise, it establishes a gravitational center using the statistical median of all valid candidates with a tight cluster window (±5.0°C) to reject dual-extremity anomalies (high friction-heated driving tires and low insulated garage/indoor microclimate sensors). The final ambient baseline is then computed from the remaining consensus cluster.
