@@ -408,6 +408,10 @@ class SDRDriver(weewx.drivers.AbstractDevice):
 
                     if raw_tpms_id is not None and 'outTemp' in pkt:
                         now = pkt.get('dateTime', time.time())
+                        wall_now = time.time()
+                        if not now or now > wall_now + 300 or now < wall_now - 86400:
+                            now = wall_now
+                            pkt['dateTime'] = now
 
                         ambient = self._compute_ambient_baseline(
                             pkt['outTemp'],
@@ -451,30 +455,45 @@ class SDRDriver(weewx.drivers.AbstractDevice):
         min_burst_interval = 60  # Minimum 60 seconds between identical burst frames from the same ID
         
         dwell_remaining = 0
+        debounced_burst = False
         if tpms_id in self.sensors:
             state = self.sensors[tpms_id]
+            state['hits'] = state.get('hits', 1) + 1
 
-            # Burst Check: If value is identical and under 60s, skip duplicate frame
+            # Burst Check: If value is identical and under 60s, mark debounced burst
             if current_val == state.get('last_accepted_val') and (now - state.get('last_accepted_ts', 0)) < min_burst_interval:
                 print(f"[TPMS FILTER] Debouncing rapid burst duplicate frame from sensor {tpms_id}.", flush=True)
-                return state['val']
+                debounced_burst = True
                 
-            dt_minutes = (now - state['ts']) / 60.0
-            if dt_minutes > 1.0:
-                delta = abs(current_val - state['val'])
-                rate = delta / dt_minutes
+            if not debounced_burst:
+                dt_minutes = (now - state['ts']) / 60.0
+                if dt_minutes > 1.0:
+                    delta = abs(current_val - state['val'])
+                    rate = delta / dt_minutes
 
-                # Rate-of-Change & Hopping Gap Tolerance:
-                # Forgiving 2°C gaps from frequency hopping (delta < 3.0),
-                # but aggressively quarantining real warming/driving spikes (delta >= 3.0).
-                if rate > self.max_rate and delta >= 3:
-                    state['quarantined_until'] = now + self.quarantine_sec
-                    print(f"[TPMS FILTER] Sensor {tpms_id} rate spike detected (Δ{delta:.1f}°C). Quarantined.", flush=True)
-                    
-            state['val'] = current_val
-            state['ts'] = now
-            state['last_accepted_ts'] = now
-            state['last_accepted_val'] = current_val
+                    if now < state.get('quarantined_until', 0):
+                        step_drop = state['val'] - current_val
+                        if 0.0 < step_drop <= 1.0 and rate <= self.max_rate:
+                            state['cool_streak'] = state.get('cool_streak', 0) + 1
+                            if state['cool_streak'] >= 2:
+                                state['quarantined_until'] = 0
+                                state['cool_streak'] = 0
+                                print(f"[TPMS FILTER] Sensor {tpms_id} released early from quarantine after normal cooling steps.", flush=True)
+                        else:
+                            state['cool_streak'] = 0
+
+                    # Rate-of-Change & Hopping Gap Tolerance:
+                    # Forgiving 2°C gaps from frequency hopping (delta < 3.0),
+                    # but aggressively quarantining real warming/driving spikes (delta >= 3.0).
+                    if rate > self.max_rate and delta >= 3:
+                        state['quarantined_until'] = now + self.quarantine_sec
+                        state['cool_streak'] = 0
+                        print(f"[TPMS FILTER] Sensor {tpms_id} rate spike detected (Δ{delta:.1f}°C). Quarantined.", flush=True)
+                        
+                state['val'] = current_val
+                state['ts'] = now
+                state['last_accepted_ts'] = now
+                state['last_accepted_val'] = current_val
             dwell_remaining = int(max(0, self.dwell_sec - (now - state['first_seen'])))
         else:
             self.sensors[tpms_id] = {
@@ -482,8 +501,10 @@ class SDRDriver(weewx.drivers.AbstractDevice):
                 'ts': now, 
                 'first_seen': now, 
                 'quarantined_until': 0,
+                'cool_streak': 0,
                 'last_accepted_ts': now,
-                'last_accepted_val': current_val
+                'last_accepted_val': current_val,
+                'hits': 1
             }
             dwell_remaining = self.dwell_sec
 
@@ -498,6 +519,9 @@ class SDRDriver(weewx.drivers.AbstractDevice):
             # Purge stale data
             if (now - state['ts']) > self.max_age:
                 del self.sensors[sensor_key]
+                continue
+
+            if state.get('hits', 1) < 2:
                 continue
 
             # Skip if currently in RoC timeout
