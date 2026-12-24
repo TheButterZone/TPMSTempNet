@@ -76,7 +76,7 @@ except ImportError:
 # --- DRIVER CONSTANTS & CONFIGURATION ---
 DRIVER_NAME = 'SDR'
 DRIVER_VERSION = '1.0.0-TPMS'
-DEFAULT_CMD = '/usr/local/bin/rtl_433 -M utc -F json -f 315M -f 433.92M -H 15 -s 1024k -g 42.1 -R 0 -R 59 -R 60 -R 82 -R 88 -R 89 -R 90 -R 95 -R 110 -R 123 -R 140 -R 156 -R 168 -R 180 -R 186 -R 201 -R 203 -R 208 -R 212 -R 225 -R 226 -R 241 -R 248 -R 252 -R 257 -R 275 -R 295 -R 298 -R 299 -R 321 -R 322 -R 328 -R 343 -R 352 -R 354 -R 355 -R 362 -R 365 -R 378 -R 380 -R 381 -R 405'
+DEFAULT_CMD = '/usr/local/bin/rtl_433 -M utc -F json -f 315M -f 433.92M -H 15 -s 1024k -g 42.1 -R 0 -R 59 -R 60 -R 82 -R 88 -R 89 -R 90 -R 95 -R 110 -R 123 -R 140 -R 156 -R 168 -R 180 -R 186 -R 201 -R 203 -R 208 -R 212 -R 225 -R 226 -R 241 -R 248 -R 252 -R 257 -R 275 -R 295 -R 298 -R 299 -R 321 -R 322 -R 328 -R 343 -R 352 -R 354 -R 355 -R 362 -R 365 -R 378 -R 380 -R 381 -R 405 -R 407'
 
 def loader(config_dict, _):
     return SDRDriver(**config_dict[DRIVER_NAME])
@@ -276,7 +276,7 @@ supported_tpms_models = [
     "PMV-107J", "Jansite", "Elantra2012", "Abarth", "Hyundai",
     "SolarTPMS", "Porsche", "AVE", "TyreGuard", "Kia", "EezTire",
     "Nissan", "BMW", "Airpuxem", "TRW", "GearHive", "SmarTire",
-    "iMars", "Sprinter", "Sefis", "Jeep", "Honda"
+    "iMars", "Sprinter", "Sefis", "Jeep", "Honda", "Generic"
 ]
 
 # Dynamically create and register a packet class for each one
