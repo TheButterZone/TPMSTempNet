@@ -165,7 +165,7 @@ The script will prompt you for your private key hex and the target Event IDs you
 
 ## Adding New Vehicles
 
-As of early November 2026, all major TPMS models supported by `rtl_433` are mapped under the `UniversalTPMSPacket` class and included in the `weewx.conf` `[SDR]` block. If `rtl_433` adds support for new vehicle protocols in the future, you can easily bridge them in two steps:
+As of late December 2026, all major TPMS models supported by `rtl_433` are mapped under the `UniversalTPMSPacket` class and included in the `weewx.conf` `[SDR]` block. If `rtl_433` adds support for new vehicle protocols in the future, you can easily bridge them in two steps:
 
 1. Add the new base identifier string to the `supported_tpms_models = []` array at the bottom of that class in `sdr.py`.
 2. Append the new protocol's ID number to the `DEFAULT_CMD` string near the top of `sdr.py` (below the imports), using the `-R <ID>` flag (e.g., `-R 999`) or override it locally via the `cmd` option in your `weewx.conf`.
