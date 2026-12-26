@@ -470,12 +470,12 @@ class SDRDriver(weewx.drivers.AbstractDevice):
             if not debounced_burst:
                 dt_minutes = (now - state['ts']) / 60.0
                 if dt_minutes > 1.0:
-                    delta = abs(current_val - state['val'])
-                    rate = delta / dt_minutes
+                    signed_delta = current_val - state['val']
+                    abs_rate = abs(signed_delta) / dt_minutes
 
                     if now < state.get('quarantined_until', 0):
                         step_drop = state['val'] - current_val
-                        if 0.0 < step_drop <= 1.0 and rate <= self.max_rate:
+                        if 0.0 < step_drop <= 1.0 and abs_rate <= self.max_rate:
                             state['cool_streak'] = state.get('cool_streak', 0) + 1
                             if state['cool_streak'] >= 2:
                                 state['quarantined_until'] = 0
@@ -484,13 +484,13 @@ class SDRDriver(weewx.drivers.AbstractDevice):
                         else:
                             state['cool_streak'] = 0
 
-                    # Rate-of-Change & Hopping Gap Tolerance:
-                    # Forgiving 2°C gaps from frequency hopping (delta < 3.0),
-                    # but aggressively quarantining real warming/driving spikes (delta >= 3.0).
-                    if rate > self.max_rate and delta >= 3:
+                    # Rate-of-Change & Hopping Gap Tolerance (upward spikes only):
+                    # Forgiving 2°C gaps from frequency hopping (signed_delta < 3.0),
+                    # and ignoring downward cooling steps, while quarantining upward driving/warm-up spikes.
+                    if signed_delta >= 3 and (signed_delta / dt_minutes) > self.max_rate:
                         state['quarantined_until'] = now + self.quarantine_sec
                         state['cool_streak'] = 0
-                        print(f"[TPMS FILTER] Sensor {tpms_id} rate spike detected (Δ{delta:.1f}°C). Quarantined.", flush=True)
+                        print(f"[TPMS FILTER] Sensor {tpms_id} rate spike detected (Δ+{signed_delta:.1f}°C). Quarantined.", flush=True)
 
                 state['val'] = current_val
                 state['ts'] = now
